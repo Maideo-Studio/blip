@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elemental Alchemy</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f0f8ff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 { margin-bottom: 10px; }
+  .stats { margin-bottom: 20px; font-size: 1.1em; }
+
+  .container { display: flex; gap: 40px; margin-bottom: 20px; }
+
+  .box {
+    border: 2px solid #444;
+    padding: 10px;
+    width: 190px;
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 2px 2px 6px rgba(0,0,0,0.1);
+  }
+
+  .element {
+    border: 1px solid #888;
+    padding: 5px;
+    text-align: center;
+    cursor: pointer;
+    background: #d0e7ff;
+    user-select: none;
+    border-radius: 5px;
+    transition: background 0.2s;
+  }
+  .element:hover { background: #a5d8ff; }
+
+  .secret {
+    background: linear-gradient(45deg, red, orange, yellow, green, cyan, blue, violet, red);
+    color: white;
+    font-weight: bold;
+    animation: rainbow 3s linear infinite;
+    background-size: 400%;
+  }
+
+  .rare {
+    color: #0077ff;
+    font-style: italic;
+  }
+
+  @keyframes rainbow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 100% 50%; }
+  }
+
+  #mixingBox {
+    border: 2px dashed orange;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    background: #fff8e1;
+    border-radius: 8px;
+  }
+
+  button {
+    border: none;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-weight: bold;
+    color: white;
+    margin-top: 10px;
+    border-radius: 6px;
+    box-shadow: 1px 1px 4px rgba(0,0,0,0.2);
+  }
+
+  #mixButton { background: orange; }
+
+  #resetButton {
+    background: #d9534f;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+  }
+
+  #versionLabel {
+    position: fixed;
+    bottom: 5px;
+    right: 10px;
+    font-size: 12px;
+    color: #888;
+  }
+</style>
+</head>
+<body>
+
+<h1>Elemental Alchemy</h1>
+<div class="stats">
+  <span id="discoveredCount">Discovered: 0 / 0</span> |
+  <span id="secretCount">Secret Eggs: 0 / 2</span>
+</div>
+
+<button id="resetButton">Reset Progress</button>
+
+<div class="container">
+  <div class="box" id="discoveredElements">
+    <h3>Discovered Elements</h3>
+    <input id="searchInput" placeholder="Search elements (use %S %N %R %E %I %SE)" style="padding:6px; border-radius:4px; border:1px solid #ccc; margin-bottom:8px;" />
+    <div id="discoveredList"></div>
+  </div>
+
+  <div class="box">
+    <h3>Mixing Box</h3>
+    <div id="mixingBox"></div>
+    <button id="mixButton">Mix</button>
+    <div style="text-align: center; color: #666; font-size: 12px; margin-top: 5px;">Or press 'M' key</div>
+    <div style="text-align: center; margin-top: 15px;">
+      <div style="font-weight: bold; margin-bottom: 5px;" id="hintsRemaining">Hints: 1</div>
+      <button id="hintButton" style="background: #4CAF50;">💡 Hint</button>
+      <span id="hintError" style="color: red; margin-left: 10px; opacity: 0; transition: opacity 0.3s;">Unavailable!</span>
+    </div>
+  </div>
+</div>
+
+<div class="box">
+  <h3>Discovered Combinations</h3>
+  <div id="discoveredCombinations"></div>
+</div>
+
+<div id="versionLabel">v1.2.0</div>
+
+<script>
+  const discoveredElementsContainer = document.getElementById('discoveredElements');
+  const mixingBox = document.getElementById('mixingBox');
+  const discoveredList = document.getElementById('discoveredList');
+  const searchInput = document.getElementById('searchInput');
+  const discoveredCombinationsContainer = document.getElementById('discoveredCombinations');
+  const discoveredCountDisplay = document.getElementById('discoveredCount');
+  const secretCountDisplay = document.getElementById('secretCount');
+  const resetButton = document.getElementById('resetButton');
+
+  let discoveredElements = ['Water', 'Earth', 'Air', 'Fire', 'Life'];
+  let discoveredCombinations = [];
+  let secretEggsFound = 0;
+
+  const combinations = {
+    'Fire+Air': 'Energy',
+    'Air+Air': 'Wind',
+    'Air+Water': 'Cloud',
+    'Life+Air': 'Spirit',
+    'Cloud+Cloud': 'Cold',
+    'Spirit+Water': 'Rain Spirit',
+    'Cold+Cold': 'Freeze',
+    'Freeze+Water': 'Ice',
+    'Wind+Energy': 'Motion',
+    'Energy+Heat': 'Power',
+    'Human+Spirit': 'Mind',
+    'Air+Mind': 'Speech',
+    'Mind+Speech': 'Language',
+    'Language+Mind': 'Philosophy',
+    'Love+Mind': 'Morality',
+    'Love+Morality': 'Equality',
+    'Heaven+Language': 'Religion',
+    'Nation+Philosophy': 'Ideology',
+    'Tool+Transportation': 'Market',
+    'Ideology+Market': 'Capitalism',
+    'Ideology+Religion': 'Theocracy',
+    'Equality+Ideology': 'Socialism',
+    'Ideology+Power': 'Totalitarianism',
+    'Democracy+Ideology': 'Liberalism',
+    'Nation+Speech': 'Democracy',
+    'Morality+Sin': 'Evil',
+    'Ideology+Evil': 'Extremism',
+    'Morality+Love': 'Good',
+    'Tool+Wood': 'Chair',
+    'Framework+Tool': 'Table',
+    'Lumber+Tool': 'Bed',
+    'Table+Tool': 'Desk',
+    'Lumber+Nails': 'Sofa',
+    'Wall+Wood': 'Shelf',
+    'Time+Worker': 'Job',
+    'Earth+Earth': 'Land',
+    'Land+Land': 'Hill',
+    'Land+Hill': 'Mountain',
+    'Hill+Hill': 'Mountain',
+    'Earth+Mountain': 'Mount Olympus',
+    'Organism+Land': 'Land Animal',
+    'Organism+Air': 'Bird',
+    'Organism+Water': 'Fish',
+    'Water+Life+Life': 'Ecosystem',
+    'Life+Life': 'Cell',
+    'Human+Cell': 'DNA', // Important
+    'Spirit+Sky': 'Heaven',
+    'Earth+Heaven+Spirit': 'Holy Spirit',
+    'Heaven+Human': 'Jesus',
+    'Heaven+Spirit': 'God',
+    'God+Human': 'Adam',
+    'God+Adam': 'Eve',
+    'Adam+Eve': 'Sin',
+    'Adam+DNA': 'Male', // Important
+    'Eve+DNA': 'Female', // Important
+    'Male+Female': 'Romance',
+    'Romance+Time': 'Marriage',
+    'Planet+Sky': 'Space',
+    'Space+Space': 'Time',
+    'Cell+Life': 'Amoeba',                                  
+    'Amoeba+Life': 'Single-Cellular Organism',
+    'Single-Cellular Organism+Single-Cellular Organism': 'Multi-Cellular Organism',
+    'Multi-Cellular Organism+Multi-Cellular Organism': 'Colonial Organism',
+    'Single-Cellular Organism+Life': 'Bacteria',
+    'Bacteria+Death': 'Soap',
+    'Life+Earth': 'Plant',
+    'Land+Water': 'Beach',
+    'Fish+Land': 'Crocodile',
+    'Beach+Land': 'Island',
+    'Water+Water': 'Lake',
+    'Earth+Water+Air+Fire+Life': 'World',
+    'Lake+Lake': 'Sea',
+    'Sea+Sea': 'Ocean',
+    'Island+Ocean': 'Planet',
+    'Planet+Air': 'Sky',
+    'Wind+Wind': 'Storm',
+    'Water+Wind': 'Rain',
+    'Rain+Storm': 'Thunderstorm',
+    'Thunderstorm+Storm': 'Hurricane',
+    'Hurricane+Land': 'Tornado',
+    'Earth+Fire': 'Lava',
+    'Lava+Water': 'Obsidian',
+    'Earth+Lava': 'Magma',
+    'Magma+Water': 'Metal',
+    'Metal+Thunderstorm': 'Electricity',
+    'Earth+Water': 'Erosion',
+    'Erosion+Earth': 'Rock',
+    'Erosion+Rock': 'Sand',
+    'Life+Water': 'Organism',
+    'Life+Plant': 'Organism',
+    'Fire+Rock': 'Coal',
+    'Lava+Rock': 'Igneous Rock',
+    'Crocodile+Metal': 'Metodile', // Epic
+    'Crocodile+Lava': 'Lavadile', // Epic
+    'Lavadile+Metal': 'Extremely Awesome Laser-eyed Lava-Metal Crocodile!!!',
+    'Metodile+Lava': 'Extremely Awesome Laser-eyed Lava-Metal Crocodile!!!',
+    'Wind+Wind+Wind+Lava': 'Cool Secret Egg',
+    'Cool Secret Egg+Extremely Awesome Laser-eyed Lava-Metal Crocodile!!!+Extremely Awesome Laser-eyed Lava-Metal Crocodile!!!': 'Mega Secret',
+    'Metodile+Lavadile': 'Mistake',
+    'Life+Mistake': 'You', // Secret Egg
+    'Rock+Metal': 'Tool',
+    'Land Animal+Tool': 'Hominid',
+    'Hominid+Fire': 'Human',
+    'Life+Fire': 'Death',
+    'Human+Death': 'Death',
+    'Human+Land': 'Farm',
+	'Tool+Transportation': 'Wheel',
+    'Human+Tool+Farm': 'Hoe',
+    'Human+Tool+Life': 'Medkit',
+    'Human+Medkit': 'Doctor',
+    'Doctor+Death': 'Plague Doctor',
+    'Human+Quark-gluon Plasma': 'Ascended Human',
+    'Tornado+Fire': 'Firenado',
+    'Tornado+Shark': 'Sharknado',
+    'Life+Energy': 'Nutrient',
+    'Human+Wheel': 'Transportation',
+    'Human+Land Animal': 'Taming',
+    'Taming+Time': 'Domestication',
+    'Domestication+Nutrient': 'Milk',
+    'Domestication+Land Animal': 'Dog',
+    'Domestication+Land Animal+Milk': 'Cat',
+    'Domestication+Mud': 'Pig',
+    'Domestication+Bird': 'Chicken',
+    'Domestication+Milk': 'Cow',
+    'Domestication+Grass': 'Sheep',
+    'Domestication+Transportation': 'Horse',
+    'Dog+Cat+Chicken+Cow+Pig+Sheep+Horse': 'Tamer of all Species', // Secret Egg
+    'Organism+Fire': 'Death',
+    'Land Animal+Fire': 'Death',
+    'Monster Truck+Titanic': 'Monstertanic', // Epic
+    'Motion+Human': 'Isaac Newton', // Epic
+    'Earth+Air': 'Dust',
+    'Fire+Fire': 'Heat',
+    'Fire+Water': 'Steam',
+    'Death+Death': 'Void',
+    'Death+Energy': 'Zombie',
+    'Tool+Tool': 'Machine',
+    'Tool+Rock': 'Pickaxe',
+    'Pickaxe+Obsidian': 'Block of Obsidian',
+    'Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian+Block of Obsidian': 'Nether Portal', // Epic
+    'Nether Portal+Fire': 'The Nether', // Secret Egg
+    'Human+Tool+Death': 'Weapon',
+    'Human+Tool+Land': 'Plough',
+    'Human+Weapon': 'Criminal',
+    'Human+Weapon+Life': 'Police',
+    'Human+Human': 'Love',
+    'Human+Love': 'Baby,',
+    'Human+Weapon+Death': 'Soldier',
+    'Water+Energy': 'Gas',
+    'Gas+Energy': 'Plasma',
+    'Plasma+Energy': 'Hotter Plasma',
+    'Hotter Plasma+Energy': 'Nuclear Fusion',
+    'Nuclear Fusion+Energy': 'Quark-gluon Plasma', // Rare
+    'Quark-gluon Plasma+Energy': 'Big Bang', // Epic
+    'Human+Metal+Tornado': 'Weather Machine', // Secret Egg
+    'Crocodile+Wheel': 'Awesome Crocodile doing a Wheelie!!!', // Secret Egg
+    'Human+Transportation': 'Vehicle',
+    'Vehicle+Land': 'Car',
+    'Car+Car': 'Truck',
+    'Truck+Truck': 'Monster Truck', // Rare
+    'Vehicle+Sky': 'Helicopter',
+    'Helicopter+Helicopter': 'Airplane',
+    'Vehicle+Water': 'Raft',
+    'Raft+Raft': 'Boat',
+    'Boat+Boat': 'Ship',
+    'Raft+Raft+Raft+Raft': 'Ship',
+    'Ship+Ship': 'Titanic', // Rare
+    'Titanic+Monster Truck': 'Monstertanic', // Epic
+    'Organism+Death': 'Corpse',
+    'Corpse+Nutrient': 'Meat',
+    'Fish+Fish+Meat': 'Shark',
+    'Fish+Water': 'Shark',
+    'Fish+Air': 'Flying Fish', // Rare
+    'Fish+Life': 'Whale',
+    'Whale+Air': 'Dolphin',
+    'Crocodile+Water': 'Alligator',
+    'Land Animal+Water': 'Amphibian',
+    'Amphibian+Land': 'Reptile',
+    'Reptile+Life': 'Dinosaur',
+    'Dinosaur+Air': 'Dragon', // Rare
+    'Dinosaur+Death': 'Fossil',
+    'Fossil+Rock': 'Oil',
+    'Oil+Fire': 'Fuel',
+    'Fuel+Metal': 'Machine',
+    'Machine+Land Animal': 'Robot Dog', // Rare
+    'Robot Dog+Life': 'Cyberhound', // Epic
+    'Bird+Air': 'Eagle',
+    'Bird+Water': 'Pelican',
+    'Bird+Fish': 'Penguin',
+    'Bird+Land': 'Ostrich',
+    'Shark+Shark+Shark+Shark': 'Megaladon', // Rare
+    'Water+Sand': 'Beach',
+    'Sand+Wind': 'Desert',
+    'Desert+Life': 'Cactus',
+    'Land+Rain': 'Grass',
+    'Forest+Fire': 'Ashes',
+    'Forest+Life': 'Ecosystem',
+    'Mountain+Plant': 'Tree',
+    'Forest+Mountain': 'National Park', // Rare
+    'National Park+Human': 'Tourist', // Rare
+    'Grass+Death': 'Dirt',
+    'Dirt+Water': 'Soil',
+    'Dirt+Water+Water': 'Mud',
+    'Vehicle+Space': 'Voyager',
+    'Voyager+Human': 'Spaceship',
+    'Spaceship+Voyager+Human+Space': 'NASA', // Epic
+    'Land Animal+Soil': 'Worm',
+    'Earth+Worm': 'Earthworm',
+    'Ocean+Worm': 'Marine Bristle Worm',
+    'Cell+Worm': 'Flatworm',
+    'Sand+Sand': 'Sandpit',
+    'Sandpit+Sand': 'Sandbox',
+    'Sandpit+Sandpit': 'Lots of Sand',
+    'Lots of Sand+Lots of Sand': 'Desert',
+    'Desert+Plant': 'Cactus',
+    'Desert+Land Animal': 'Camel',
+    'Camel+Human': 'Traveller',
+    'Plant+Plant': 'Tree',
+    'Tree+Tree': 'Orchard',
+    'Orchard+Orchard': 'Forest',
+    'Forest+Forest': 'Rainforest',
+    'Rainforest+Rainforest': 'Dense Rainforest',
+    'Dense Rainforest+Dense Rainforest': 'Extremely Dense Rainforest', // Rare
+    'Extremely Dense Rainforest+Extremely Dense Rainforest': 'Primeval Forest', // Epic
+    'Storm+Cloud': 'Storm Cloud',
+    'Storm Cloud+Storm Cloud': 'Lightning',
+    'Sand+Fire': 'Glass',
+    'Sand+Energy': 'Silicon',
+    'Sand+Lava': 'Glass',
+    'Sand+Plasma': 'Glass',
+    'Sand+Hotter Plasma': 'Glass',
+    'Sand+Lightning': 'Glass',
+    'Glass+Glass': 'Window',
+    'Human+Love': 'Crush',
+    'Human+Human+Love': 'Lover',
+    'Lover+Lover': 'Child',
+    'Lover+Child': 'Parent',
+    'Lover+Lover+Child': 'Parent',
+    'Parent+Child': 'Family',
+    'Parent+Parent+Child': 'Family',
+    'Family+Family': 'Family Tree',
+    'Family Tree+Family Tree': 'Bloodline',
+    'Bloodline+Bloodline': 'Legacy',
+    'Tree+Tool': 'Axe',
+    'Tree+Axe': 'Wood',
+    'Human+Tool': 'Builder',
+    'Builder+Time': 'Building',
+    'Builder+Rock': 'Stone Block',
+    'Stone Block+Stone Block': 'Wall',
+    'Wall+Wall': 'House',
+    'House+House': 'Village',
+    'Village+Village': 'Town',
+    'Town+Town': 'City',
+    'Builder+Wood': 'Lumber',
+    'Lumber+Tool': 'Wooden Plank',
+    'Wooden Plank+Wooden Plank': 'Wooden Wall',
+    'Tool+Metal': 'Nails',
+    'Wooden Plank+Nails': 'Framework',
+    'Framework+Wall': 'Building',
+    'Building+Building': 'Complex',
+    'Human+Building': 'Architect',
+    'Architect+Building': 'Blueprint',
+    'Blueprint+Builder': 'Construction',
+    'Construction+Metal': 'Skyscraper', // Rare
+    'Village+Wall': 'Fort',
+    'Fort+Stone Block': 'Castle',
+    'Builder+Sand': 'Concrete',
+    'Concrete+Metal': 'Foundation',
+    'Construction+Foundation': 'Infrastructure',
+    'Building+Builder': 'Worker',
+    'Life+Life+Water': 'Lover',
+    'Lover+Water': 'Child',
+    'Energy+Heat': 'Power',
+    'Foundation+Castle': 'Kingdom',
+    'Kingdom+Infrastructure': 'Nation',
+    'Job+Nation': 'Politician',
+    'Job+Kingdom': 'King',
+    'Job+Kingdom+Male': 'King',
+    'Job+Kingdom+Female': 'Queen',
+    'King+Female': 'Queen',
+    'Queen+Male': 'King',
+    'King+Queen': 'Prince',
+    'King+Queen+Male': 'Prince',
+    'King+Queen+Female': 'Princess',
+    'Prince+Female': 'Princess',
+    'Princess+Male': 'Prince',
+    'Prince+Time': 'Heir',
+    'Princess+Time': 'Heir',
+    'Prince+Female': 'Princess',
+    'Princess+Male': 'Prince',
+    'Kingdom+Chair': 'Throne',
+    'King+Chair': 'Throne',
+    'Queen+Chair': 'Throne',
+    'Politician+Mind': 'Ideology',
+    'Kingdom+Ideology': 'Monarchy',
+    'King+Ideology': 'Monarchy',
+    'Queen+Ideology': 'Monarchy',
+    'Prince+Ideology': 'Monarchy',
+    'Princess+Ideology': 'Monarchy',
+    'Heir+Ideology': 'Monarchy',
+    'Legacy+Tool': 'Heirloom',
+    'Evil+Love': 'Hate',
+    'Nation+Nation+Hate': 'Battle',
+    'Battle+Battle': 'Campaign',
+    'Campaign+Campaign': 'War',
+    'War+War': 'Great War',
+    'Great War+Great War': 'World War',
+    'Battle+Good': 'Peace',
+    'Campaign+Good': 'Peace',
+    'War+Good': 'Peace',
+    'Great War+Good': 'Peace',
+    'World War+Good': 'Peace',
+    'War+Nation': 'Empire',
+    'Job+Philosophy': 'Philosophist',
+	'Job+War': 'Soldier',
+	'Job+Medkit': 'Medic',
+	'Job+Medkit+Tool': 'Nurse',
+	'Job+Doctor+Tool': 'Surgeon',
+	'Job+Religion': 'Deacon',
+	'Deacon+Deacon': 'Priest',
+	'Priest+Priest': 'Bishop',
+	'Bishop+Bishop': 'Archbishop',
+	'Archbishop+Archbishop': 'Cardinal',
+	'Cardinal+Cardinal': 'Pope',
+	'Religion+Human': 'Monk',
+	'Energy+Energy': 'Light',
+	'Mind+Energy': 'Thought',
+	'Thought+Thought': 'Theory',
+	'Theory+Theory': 'Philosophy',
+	'Space+Worker': 'Scientist',
+	'Motion+Worker': 'Scientist',
+	'Scientist+Mind': 'Psychologist',
+	'Scientist+Theory': 'Science',
+	'Psychologist+Science': 'Psychology',
+	'Psychology+Mind': 'Emotions',
+	'Scientist+Cell': 'Bioligist',
+	'Science+Mind': 'Psychology',
+	'Science+Cell': 'Biology',
+	'Biologist+Science': 'Biology',
+	'Glass+Light': 'Magnifying Glass',
+	'Magnifying Glass+Magnifying Glass': 'Microscope',
+	'Microscope+Science': 'Chemistry',
+	'Job+Chemistry': 'Chemist',
+	'Scientist+Chemistry': 'Chemist',
+	'World+Light': 'Sun',
+	'Sun+Cloud': 'Dark',
+	'Light+Dark': 'Balance',
+	'Balance+Balance': 'Opposite',
+	'Religion+Balance': 'Yin Yang',
+	'Steam+Steam': 'Pressure',
+	'Pressure+Pressure': 'Compressure',
+	'Coal+Heat': 'Carbon',
+	'Carbon+Compressure': 'Diamond',
+	'Carbon+Water': 'Seltzer',
+	'Isaac Newton+Science': 'Gravity',
+	'Lake+Water': 'Stream',
+	'Stream+Gravity': 'Waterfall',
+	'Water+Gravity': 'Raindrop',
+	'Land Animal+Waterfall': 'Bear',
+	'Island+Island': 'Continent',
+	'Continent+Continent': 'World',
+	'Forest+Rain': 'Rainforest',
+	'Rainforest+Rain': 'Jungle',
+	'Grass+Land': 'Grasslands',
+	'Cold+Grasslands': 'Tundra',
+	'Freeze+Grasslands': 'Tundra',
+	'Ice+Grasslands': 'Tundra',
+	'Cold+Rain': 'Snow',
+	'Snow+Rain': 'Tundra',
+	'Grasslands+Desert': 'Steppe',
+	'Grasslands+Hot': 'Steppe',
+	'Continent+Island': 'Oceania',
+	'Continent+Jungle': 'South America',
+	'Comtinent+Desert': 'Africa',
+	'Continent+Tundra': 'Antarctica',
+	'Continent+Forest': 'Europe',
+	'Continent+Steppe': 'Asia',
+	'Continent+Mountain': 'North America',
+	'North America+South America': 'Americas',
+	'Continent+Continent': 'Super continent',
+	'Africa+Antarctica+Asia+Europe+South America+Oceania': 'Pangaea',
+	'Bear+Asia': 'Panda Bear',
+	'Bear+Forest': 'Grizzly Bear',
+	'Metal+Electricity': 'Magnet',
+	'Metal+Opposite': 'Magnet',
+	'Magnet+Tool': 'Compass',
+	'Sun+Time': 'Sunset',
+	'Sunset+Opposite': 'Sunrise',
+	'Sunset+Time': 'Night',
+	'Night+Time': 'Sunrise',
+	'Sunrise+Time': 'Midday',
+	'Midday+Time': 'Midnight',
+	'Midtime+Opposite': 'Midnight',
+	'Compass+Cold': 'North',
+	'Compass+Heat': 'South',
+	'Compass+Sunrise': 'East',
+	'Compass+Sunset': 'West',
+	'Sun+Sky': 'North',
+	'Sun+Ocean': 'South',
+	'Ice+Wind': 'East',
+	'Desert+Sun': 'South',
+	'Asia+South': 'South-Asia',
+	'Asia+East': 'East-Asia',
+	'South-Asia+East': 'Southeast-Asia',
+	'East-Asia+South': 'Southeast-Asia',
+	'South-Asia+East-Asia': 'Southeast Asia',
+	'Seltzer+Sugar'
+	  
+  };
+
+  const secretEggs = [
+    'Extremely Awesome Laser-eyed Lava-Metal Crocodile!!!',
+    'Cool Secret Egg',
+    'Mega Secret',
+    'You',
+    'Ascended Human',
+    'Tamer of all Species',
+    'The Nether',
+    'Weather Machine',
+    'Awesome Crocodile doing a Wheelie!!!',
+  ];
+
+  const rareElements = [
+    'Quark-gluon Plasma',
+    'Firenado',
+    'Flying Fish',
+    'Dragon',
+    'Robot Dog',
+    'National Park',
+    'Tourist',
+    'Cowboy',
+    'Titanic',
+    'Monster Truck',
+    'Zombie',
+    'Megaladon',
+    'Extremely Dense Rainforest',
+    'Skyscraper',
+	'Sun'
+  ];
+
+  const epicElements = [
+    'Big Bang',
+    'Mount Olympus',
+    'Sharknado',
+    'Monstertanic',
+    'Primeval Forest',
+    'Construction',
+    'Cyberhound',
+    'Nether Portal',
+    'NASA',
+    'Isaac Newton',
+    'Lavadile',
+    'Metodile',
+	'Yin and Yang',
+	'World'
+  ];
+
+  const importantElements = [
+    'Human',
+    'Domestication',
+    'Vehicle',
+    'Tool',
+    'Land Animal',
+    'Organism',
+    'Male',
+    'Female',
+    'DNA',
+    'Chromosomes',
+    'Job',
+	'Scientist'
+  ];
+
+  // Generate all possible results (normal + rare + epic + important)
+  const allPossibleResults = []; // You can populate this with your master element list
+
+  function parseSearchQuery(raw) {
+    // returns {types: Set, text: string}
+    let s = (raw || '').trim();
+    const types = new Set();
+    // consume leading % flags like %S %SE %R etc. allow repeated
+    while (s.startsWith('%')) {
+      const m = s.match(/^%(SE|S|N|R|E|I)/i);
+      if (!m) break;
+      types.add(m[1].toUpperCase());
+      s = s.slice(m[0].length);
+    }
+    // if there is a leading space after flags, trim it
+    if (s.startsWith(' ')) s = s.trimStart();
+    return { types, text: s.toLowerCase() };
+  }
+
+  function elementCategory(name) {
+    const baseElements = ['Water', 'Earth', 'Air', 'Fire', 'Life'];
+    if (secretEggs.includes(name)) return 'secret';
+    if (rareElements.includes(name)) return 'rare';
+    if (epicElements.includes(name)) return 'epic';
+    if (importantElements.includes(name)) return 'important';
+    if (baseElements.includes(name)) return 'starter';
+    return 'normal';
+  }
+
+  function renderElements() {
+    const q = parseSearchQuery(searchInput.value || '');
+    discoveredList.innerHTML = '';
+    const items = [...discoveredElements].reverse();
+    items.forEach(el => {
+      const cat = elementCategory(el);
+      // if types filter provided, test membership
+      if (q.types.size > 0) {
+        const allowed = new Set();
+        for (const t of q.types) {
+          if (t === 'S') allowed.add('starter');
+          if (t === 'N') allowed.add('normal');
+          if (t === 'R') allowed.add('rare');
+          if (t === 'E') allowed.add('epic');
+          if (t === 'I') allowed.add('important');
+          if (t === 'SE') allowed.add('secret');
+        }
+        if (!allowed.has(cat)) return; // skip
+      }
+      // text filter
+      if (q.text) {
+        if (!el.toLowerCase().includes(q.text)) return;
+      }
+
+      const elemDiv = document.createElement('div');
+      elemDiv.className = 'element';
+      if (secretEggs.includes(el)) {
+        elemDiv.classList.add('secret');
+        elemDiv.textContent = el;
+      }
+      else if (rareElements.includes(el)) {
+        elemDiv.classList.add('rare');
+        elemDiv.textContent = el;
+      }
+      else if (epicElements.includes(el)) {
+        elemDiv.style.color = 'purple';
+        elemDiv.style.fontWeight = 'bold';
+        elemDiv.textContent = el;
+      }
+      else if (importantElements.includes(el)) {
+        elemDiv.style.fontWeight = 'bold';
+        const amberColors = ['#FFB347', '#FFA500', '#FF8C00', '#FFC04D', '#FFD27F'];
+        elemDiv.innerHTML = el.split('').map((ch,i)=>`<span style="color:${amberColors[i % amberColors.length]}">${ch}</span>`).join('');
+      } else {
+        elemDiv.textContent = el;
+      }
+
+      elemDiv.addEventListener('click', () => addToMixingBox(el));
+      discoveredList.appendChild(elemDiv);
+    });
+    updateCounts();
+  }
+
+  function addToMixingBox(element) {
+    const elemDiv = document.createElement('div');
+    elemDiv.className = 'element';
+    if (secretEggs.includes(element)) {
+      elemDiv.classList.add('secret');
+      elemDiv.textContent = element;
+    }
+    else if (rareElements.includes(element)) {
+      elemDiv.classList.add('rare');
+      elemDiv.textContent = element;
+    }
+    else if (epicElements.includes(element)) {
+      elemDiv.style.color = 'purple';
+      elemDiv.style.fontWeight = 'bold';
+      elemDiv.textContent = element;
+    }
+    else if (importantElements.includes(element)) {
+      elemDiv.style.fontWeight = 'bold';
+      const amberColors = ['#FFD27F', '#FFB347', '#FF8C00', '#E85D04', '#9C2C00'];
+      elemDiv.innerHTML = element.split('').map((ch,i)=>`<span style="color:${amberColors[i % amberColors.length]}">${ch}</span>`).join('');
+    } else {
+      elemDiv.textContent = element;
+    }
+    elemDiv.addEventListener('click', () => elemDiv.remove());
+    mixingBox.appendChild(elemDiv);
+  }
+
+  function mixElements() {
+    // Only count actual element items (have class 'element').
+    const elementNodes = Array.from(mixingBox.querySelectorAll('.element'));
+    if (elementNodes.length < 2) {
+      alert('You need at least 2 elements to mix.');
+      return;
+    }
+
+    const elementsToMix = elementNodes.map(el => el.textContent).sort();
+    const key1 = elementsToMix.join('+');
+    const key2 = elementsToMix.slice().reverse().join('+');
+    
+    if (combinations[key1] || combinations[key2]) {
+      const result = combinations[key1] || combinations[key2];
+      if (!discoveredElements.includes(result)) {
+        discoveredElements.push(result);
+        discoveredCombinations.push(`${elementsToMix.join('+')} = ${result}`);
+        updateHints(true)
+        if (secretEggs.includes(result)) secretEggsFound++;
+      } else {
+        const messageDiv = document.createElement('div');
+        messageDiv.style.color = '#FF8C00';
+        messageDiv.style.textAlign = 'center';
+        messageDiv.style.marginTop = '10px';
+        messageDiv.textContent = `You have already discovered "${result}" from this combination!`;
+        mixingBox.appendChild(messageDiv);
+        setTimeout(() => messageDiv.remove(), 3000);
+        return;
+      }
+    } else {
+      const messageDiv = document.createElement('div');
+      messageDiv.style.color = 'red';
+      messageDiv.style.textAlign = 'center';
+      messageDiv.style.marginTop = '10px';
+      messageDiv.textContent = `The combination ${elementsToMix.join(' + ')} does not exist!`;
+      mixingBox.appendChild(messageDiv);
+      setTimeout(() => messageDiv.remove(), 3000);
+      return;
+    }
+
+    renderElements();
+    renderCombinations();
+    mixingBox.innerHTML = '';
+  }
+
+  function renderCombinations() {
+    discoveredCombinationsContainer.innerHTML = '';
+    discoveredCombinations.forEach(c => {
+      const div = document.createElement('div');
+      div.textContent = c;
+      discoveredCombinationsContainer.appendChild(div);
+    });
+  }
+
+  function updateCounts() {
+    const baseElements = ['Water', 'Earth', 'Air', 'Fire', 'Life'];
+    const nonSecretNonBase = discoveredElements.filter(el => !secretEggs.includes(el) && !baseElements.includes(el));
+    const discoveredNormal = Math.max(0, nonSecretNonBase.length);
+
+    // Build a sensible total fallback when allPossibleResults isn't populated.
+    // Use unique values from the combinations map (exclude base elements).
+    const possibleSet = new Set(Object.values(combinations));
+    baseElements.forEach(b => possibleSet.delete(b));
+    const total = allPossibleResults.length || possibleSet.size || discoveredNormal;
+
+    discoveredCountDisplay.textContent = `Discovered: ${discoveredNormal} / ${total}`;
+    secretCountDisplay.textContent = `Secret Eggs: ${secretEggsFound} / ${secretEggs.length}`;
+  }
+
+  resetButton.addEventListener('click', () => {
+    if (confirm('Reset all progress?')) {
+      discoveredElements = ['Water', 'Earth', 'Air', 'Fire', 'Life'];
+      discoveredCombinations = [];
+      secretEggsFound = 0;
+      mixingBox.innerHTML = '';
+      hintsAvailable = 1;
+      updateHints();
+      renderElements();
+      renderCombinations();
+    }
+  });
+
+  document.getElementById('mixButton').addEventListener('click', mixElements);
+  
+  // Add keyboard shortcut for mixing (M key)
+  document.addEventListener('keydown', (event) => {
+    if (event.key.toLowerCase() === 'm') {
+      mixElements();
+    }
+  });
+
+  // Hint system
+  let hintsAvailable = 1;
+  const hintButton = document.getElementById('hintButton');
+  const hintError = document.getElementById('hintError');
+  const hintsRemainingDisplay = document.getElementById('hintsRemaining');
+  const hintrate = 10
+
+  function updateHints(foundNewElement = false) {
+
+    const discoveredCount = discoveredElements.length - 5; // Subtract initial elements
+    if (foundNewElement && (discoveredCount % hintrate) === 0) {
+      hintsAvailable++
+    }
+
+    hintsRemainingDisplay.textContent = `Hints: ${hintsAvailable}`;
+    hintButton.style.background = hintsAvailable > 0 ? '#4CAF50' : '#ccc';
+  }
+
+  function getRandomUndiscoveredElement() {
+    const discovered = new Set(discoveredElements);
+    const availableCombinations = [];
+
+    // Check each combination to see if it can be made with discovered elements
+    for (const [combination, result] of Object.entries(combinations)) {
+      // Skip if the result is already discovered or is a secret egg
+      if (discovered.has(result) || secretEggs.includes(result)) continue;
+
+      // Get the required elements for this combination
+      const requiredElements = combination.split('+');
+      
+      // Check if all required elements are discovered
+      const canMake = requiredElements.every(element => discovered.has(element));
+      
+      if (canMake) {
+        availableCombinations.push(result);
+      }
+    }
+
+    // If no combinations are available with current elements, return null
+    if (availableCombinations.length === 0) return null;
+
+    // Return a random available combination
+    return availableCombinations[Math.floor(Math.random() * availableCombinations.length)];
+  }
+
+  hintButton.addEventListener('click', () => {
+    if (hintsAvailable <= 0) {
+      hintError.style.opacity = '1';
+      setTimeout(() => {
+        hintError.style.opacity = '0';
+      }, 1000);
+      return;
+    }
+
+    const hint = getRandomUndiscoveredElement();
+    if (hint) {
+      hintsAvailable = Math.max(0, hintsAvailable - 1); // Ensure it doesn't go below 0
+      hintsRemainingDisplay.textContent = `Hints: ${hintsAvailable}`;
+      hintButton.style.background = hintsAvailable > 0 ? '#4CAF50' : '#ccc';
+      
+      const messageDiv = document.createElement('div');
+      messageDiv.style.color = '#4CAF50';
+      messageDiv.style.textAlign = 'center';
+      messageDiv.style.marginTop = '10px';
+      messageDiv.textContent = `Try to create: "${hint}"`;
+      mixingBox.appendChild(messageDiv);
+      setTimeout(() => messageDiv.remove(), 5000);
+    } else {
+      const messageDiv = document.createElement('div');
+      messageDiv.style.color = '#FF8C00';
+      messageDiv.style.textAlign = 'center';
+      messageDiv.style.marginTop = '10px';
+      messageDiv.textContent = 'No new elements can be created with your current discoveries. Thanks for playing!';
+      mixingBox.appendChild(messageDiv);
+      setTimeout(() => messageDiv.remove(), 5000);
+      // Don't consume a hint if no valid suggestion is available
+    }
+  });
+  
+  // wire search input
+  searchInput.addEventListener('input', () => renderElements());
+
+  renderElements();
+  updateHints();
+</script>
+
+</body>
+</html>
